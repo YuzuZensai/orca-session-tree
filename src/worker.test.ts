@@ -1,8 +1,14 @@
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
-import * as main from './worker'
+import * as workerModule from './worker'
 import { fakeOrca, folderProjects, hostResults, ps } from './fixtures'
 import { agentsFromPs, currentTarget, projectTree, targetsFromPs, type Snapshot } from './model'
 import { strings } from './i18n'
+
+// Filesystem lifecycle tests use disposable workspace roots in tests/preparation.test.mjs.
+const main = { ...workerModule, default: workerModule.registerSessionTree }
 
 test('Orca’s agent table: top-level agents, newest first, with where, tab and workspace', () => {
   assert.deepEqual(
@@ -241,4 +247,29 @@ test('ages: under a minute is now, then minutes, hours, days', () => {
   const MIN = 60_000
   assert.deepEqual([30_000, 5 * MIN, 3 * 60 * MIN, 2 * 24 * 60 * MIN].map(strings('ru').ago), ['сейчас', '5 мин', '3 ч', '2 д'])
   assert.deepEqual([30_000, 59 * MIN, 61 * MIN].map(strings('en').ago), ['now', '59m', '1h'])
+})
+
+test('worker startup guards the local root by default and the restore command turns the mode off', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'session-tree-worker-'))
+  const host = mockHost({ results: hostResults() })
+  const worker = await mountWorker({
+    default: (orca) => workerModule.default(orca, root),
+    deactivate: workerModule.deactivate
+  }, { host })
+  try {
+    const child = join(root, '.orca-preparing', 'probe')
+    let refused = false
+    try {
+      await mkdir(child, { recursive: true })
+    } catch (error) {
+      refused = ['EACCES', 'EPERM'].includes((error as { code: string }).code)
+    }
+    assert.equal(refused, true)
+    await worker.command('worktrees.restorePreparation')
+    assert.equal(host.data().settings.worktrees, 'allow')
+    await mkdir(child, { recursive: true })
+  } finally {
+    await worker.deactivate()
+    await rm(root, { recursive: true, force: true })
+  }
 })

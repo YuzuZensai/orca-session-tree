@@ -3,6 +3,9 @@
 // leaves native chats out and always starts agents as terminals. Focus, hiding a project and
 // events go through the host API. The CLI runs without a shell, one argument per value.
 import { execFile } from 'node:child_process'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { preparationGuard } from './preparation'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { agentsFromPs, canRemove, currentTarget, targetsFromPs, type InstalledAgent, type PsWorktree, type Snapshot, type Target } from './model'
 import { NEW_AGENT_KEY, NO_WORKTREES_KEY, SURFACE_KEY, WORKTREES_ALLOWED_KEY, type ActionResult, type Surface } from './protocol'
@@ -253,7 +256,7 @@ export async function toggleWorktrees(orca: OrcaWorkerApi): Promise<string> {
   return modeOn === listed ? `${target.name}: new worktrees blocked.` : `${target.name}: new worktrees allowed.`
 }
 
-export default function activate(orca: OrcaWorkerApi): void {
+export function registerSessionTree(orca: OrcaWorkerApi): void {
   orca.panels.handle('live.load', async () => loadLive(orca))
   orca.panels.handle('session.open', async (input) => openSession(orca, input))
   orca.panels.handle('workspace.mark', async (input) => markWorkspace(input))
@@ -287,4 +290,23 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.events.on('agent.status.changed', () => changed('agent'))
   orca.events.on('workspace.created', () => changed('workspace'))
   orca.events.on('workspace.removed', () => changed('workspace'))
+}
+
+let preparation: ReturnType<typeof preparationGuard> | undefined
+
+export default async function activate(orca: OrcaWorkerApi, workspaceRoot = join(homedir(), 'orca', 'workspaces')): Promise<void> {
+  registerSessionTree(orca)
+  const guard = preparationGuard(orca, workspaceRoot)
+  preparation = guard
+  orca.commands.register('worktrees.restorePreparation', async () => {
+    await orca.settings.set('worktrees', 'allow')
+    await guard.refresh()
+    return 'No Worktree Mode is off. Checkout preparation is restored.'
+  })
+  // Failure to apply filesystem permissions must not prevent the workspace-create hook from loading.
+  await guard.refresh().catch(() => {})
+}
+
+export async function deactivate(): Promise<void> {
+  await preparation?.stop()
 }

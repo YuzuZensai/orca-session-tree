@@ -3,7 +3,7 @@
   "manifestVersion": 2,
   "id": "session-tree",
   "name": "Session Tree + No Worktree Mode",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Chats with or without a worktree, and every open agent session in one tree by project, native chats included: what is working, what waits for you, what finished unread. No Worktree Mode blocks new worktrees in every project or only chosen ones. Right-click to mark read, close or remove.",
   "author": { "name": "rmrfmybrain", "url": "https://github.com/rmrfmybrain" },
   "repository": "https://github.com/rmrfmybrain/orca-session-tree",
@@ -54,6 +54,7 @@
     "hooks": [{ "event": "workspace.create.before" }],
     "commands": [
       { "id": "chat.new", "title": "New chat here, no worktree", "when": "workspace" },
+      { "id": "worktrees.restorePreparation", "title": "Turn off No Worktree Mode and restore checkout preparation", "when": "global" },
       { "id": "worktrees.toggle", "title": "Ban or allow new worktrees in this project", "when": "workspace" }
     ],
     "keybindings": [{ "command": "chat.new", "key": "Mod+Alt+N", "when": "workspace" }],
@@ -61,7 +62,7 @@
       {
         "key": "worktrees",
         "title": "No Worktree Mode",
-        "description": "Block new worktree requests by default. Use Session Tree’s + or New chat here, no worktree to start in the main checkout. Orca’s native New Workspace composer can prepare a linked checkout before plugins are consulted. Use \"Ban or allow new worktrees in this project\" for project exceptions.",
+        "description": "Block new worktree requests by default. Use Session Tree’s + or New chat here, no worktree to start in the main checkout. Also block background checkouts in Orca’s default local preparation directory on Linux, macOS and Windows. Use \"Ban or allow new worktrees in this project\" for project exceptions.",
         "type": "string",
         "default": "block",
         "enum": ["allow", "block"],

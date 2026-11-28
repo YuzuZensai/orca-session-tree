@@ -40,7 +40,9 @@ Worktrees stay available. Use them where you want them, skip them where you don'
 
 For a chat in your existing checkout, use Session Tree’s `+` beside the project or press `Mod+Alt+N`. Both launch the agent directly in that checkout. Where worktrees are blocked, the panel hides the new-worktree option and the worker refuses a pending request even if the menu was opened when worktrees were allowed. Folder workspaces always pass.
 
-**Why Git may show `.orca-preparing`.** Orca 1.4.279 can prepare a linked checkout when you open its native New Workspace composer, before you submit a workspace request. Orca calls the plugin’s `workspace.create.before` hook on the submitted request. Its background preparation has no plugin hook. Use the Session Tree entry points above to avoid triggering this preparation when starting a chat. Existing linked checkouts stay under Orca’s management.
+Orca’s native New Workspace composer can prepare a linked checkout before it asks any plugin about creation. While No Worktree Mode is on, Session Tree blocks new subdirectories in the default local preparation folder, `~/orca/workspaces/.orca-preparing` (under your user profile on Windows). This applies to every project sharing that folder. Projects you allow can still create normal worktrees. Custom workspace roots and preparation on other hosts are outside this guard.
+
+On Linux and macOS the worker saves the directory’s permissions and clears its write bits. On Windows it uses Windows PowerShell to add a directory-only access rule that denies your account permission to create subdirectories. If Orca already prepared a checkout, closing the composer can leave it in Git until Orca cleans it up. The worker waits for existing checkouts to leave the directory, then applies protection automatically, including after a restart. Turning the mode off restores access. You can also run **Turn off No Worktree Mode and restore checkout preparation** before uninstalling. After an interrupted shutdown, restarting the same plugin lets it recover the saved access.
 
 ## Right-click
 
@@ -101,7 +103,7 @@ Orca's plugin API does not list native chats yet, so the worker reads sessions t
 Everything a command gets from the panel is validated first: workspace selectors, terminal ids, agent ids against the installed ones, and worktree names.
 
 Nothing leaves your machine: no network requests, no telemetry.
-The plugin stores only its own settings:
+The plugin stores its preferences and the information needed to restore access to the local preparation directory:
 
 - which folds are open;
 - the view;
@@ -109,7 +111,7 @@ The plugin stores only its own settings:
 - Chat or CLI;
 - No Worktree Mode, and the projects you banned or allowed with the command.
 
-**Platforms.** Tested on macOS.
+**Platforms.** The original panel was tested on macOS. The preparation guard has been exercised against Orca 1.4.279 on Linux. To check the guard on your machine, run `node --test tests/preparation.test.mjs` with Node.js 24 and Git.
 On Linux the worker resolves `bin/orca-ide` from the packaged Orca resources, including installations that use system Electron. Windows uses `resources\bin\orca.exe`.
 Reports are welcome.
 
