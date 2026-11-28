@@ -13,8 +13,11 @@ declare module 'node:fs' {
   export const constants: { O_RDONLY: number; O_DIRECTORY: number; O_NOFOLLOW: number }
 }
 declare module 'node:fs/promises' {
+  export function readFile(path: string, encoding: 'utf8'): Promise<string>
+  export function writeFile(path: string, text: string, options: { flag: 'wx'; mode: number }): Promise<void>
+  export function rename(from: string, to: string): Promise<void>
   export function mkdtemp(prefix: string): Promise<string>
-  export function rm(path: string, options: { recursive: boolean; force: boolean }): Promise<void>
+  export function rm(path: string, options: { recursive?: boolean; force: boolean }): Promise<void>
   export function mkdir(path: string, options: { recursive: true }): Promise<string | undefined>
   export function lstat(path: string, options: { bigint: true }): Promise<{ dev: bigint; ino: bigint; isDirectory(): boolean; isSymbolicLink(): boolean }>
   export function readdir(path: string, options: { withFileTypes: true }): Promise<{ isDirectory(): boolean }[]>
@@ -31,4 +34,8 @@ declare module 'node:path' {
 declare module 'node:os' {
   export function tmpdir(): string
   export function homedir(): string
+}
+
+declare module 'node:crypto' {
+  export function randomUUID(): string
 }

@@ -1,5 +1,6 @@
 // Orca's native composer prepares a checkout before it consults workspace.create.before.
-import { mkdir, readdir } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { openPreparationDirectory } from './preparation-access.ts'
@@ -20,14 +21,32 @@ function readSavedAccess(value: unknown): SavedAccess | null {
 
 export function preparationGuard(orca: OrcaWorkerApi, workspaceRoot: string) {
   const path = join(workspaceRoot, '.orca-preparing')
-  let saved: SavedAccess | null = null
+  const receipt = join(workspaceRoot, '.session-tree-preparation-access.json')
   let pending = Promise.resolve()
   let retry: ReturnType<typeof setTimeout> | undefined
   let stopped = false
 
-  // Keep the last saved access in memory so shutdown can restore it without calling the host.
-  async function restore() {
-    if (!saved) return
+  // Orca removes plugin storage on uninstall. Keep the original access with the workspace root.
+  async function readReceipt(): Promise<SavedAccess | null> {
+    try {
+      return readSavedAccess(JSON.parse(await readFile(receipt, 'utf8')))
+    } catch (error) {
+      if ((error as { code?: string }).code === 'ENOENT') return null
+      throw error
+    }
+  }
+
+  async function saveReceipt(record: SavedAccess) {
+    const temp = receipt + '.' + randomUUID()
+    await writeFile(temp, JSON.stringify(record), { flag: 'wx', mode: 0o600 })
+    try {
+      await rename(temp, receipt)
+    } finally {
+      await rm(temp, { force: true })
+    }
+  }
+
+  async function restore(saved: SavedAccess) {
     const dir = await openPreparationDirectory(path).catch((error) => {
       if (['ENOENT', 'ENOTDIR', 'ELOOP'].includes(error.code)) return null
       throw error
@@ -48,12 +67,13 @@ export function preparationGuard(orca: OrcaWorkerApi, workspaceRoot: string) {
   async function sync() {
     clearTimeout(retry)
     if (stopped) return
-    saved = readSavedAccess(await orca.storage.get(STORAGE_KEY))
+    const onDisk = await readReceipt()
+    const saved = onDisk ?? readSavedAccess(await orca.storage.get(STORAGE_KEY))
     if ((await orca.settings.get('worktrees')) === 'allow') {
       if (saved) {
-        await restore()
+        await restore(saved)
         await orca.storage.delete(STORAGE_KEY)
-        saved = null
+        if (onDisk) await rm(receipt, { force: true })
       }
       return
     }
@@ -62,12 +82,15 @@ export function preparationGuard(orca: OrcaWorkerApi, workspaceRoot: string) {
     const dir = await openPreparationDirectory(path)
     try {
       const original = await dir.original()
-      if (original === null) return
+      if (original === null) {
+        // Migrate an already-protected 1.1.1 directory before Orca can remove its old storage.
+        if (!onDisk && saved?.identity === dir.identity) await saveReceipt(saved)
+        return
+      }
       // Orca needs to be able to move or remove checkouts that were already being prepared.
       if (!await containsCheckout()) {
         const record = { identity: dir.identity, original }
-        await orca.storage.set(STORAGE_KEY, record)
-        saved = record
+        await saveReceipt(record)
         await dir.block(original)
         if (!await containsCheckout()) return
         // An add raced with the access change. Let Orca finish before trying again.
@@ -94,8 +117,8 @@ export function preparationGuard(orca: OrcaWorkerApi, workspaceRoot: string) {
       stopped = true
       subscription.dispose()
       clearTimeout(retry)
+      // Orca also stops workers on reload and app exit. Only an explicit mode change releases access.
       await pending
-      await restore()
     }
   }
 }

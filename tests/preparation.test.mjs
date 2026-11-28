@@ -80,7 +80,19 @@ test('No Worktree Mode controls Orca-style Git preparations without blocking reg
   orca.settings.set('block')
   await guard.refresh()
   await guard.stop()
-  prepare()
+  // Orca can start preparing before the replacement worker is ready.
+  assert.throws(prepare)
+  assert.deepEqual(await readdir(preparing), [])
+
+  const freshInstall = host('allow')
+  const next = preparationGuard(freshInstall, workspace)
+  try {
+    await next.refresh()
+    assert.equal((await lstat(preparing)).mode, initialMode)
+    prepare()
+  } finally {
+    await next.stop()
+  }
 })
 
 test('a restarted worker restores recorded access after a missed shutdown', async t => {

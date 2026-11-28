@@ -3,7 +3,7 @@
   "manifestVersion": 2,
   "id": "session-tree",
   "name": "Session Tree + No Worktree Mode",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Chats with or without a worktree, and every open agent session in one tree by project, native chats included: what is working, what waits for you, what finished unread. No Worktree Mode blocks new worktrees in every project or only chosen ones. Right-click to mark read, close or remove.",
   "author": { "name": "rmrfmybrain", "url": "https://github.com/rmrfmybrain" },
   "repository": "https://github.com/rmrfmybrain/orca-session-tree",
