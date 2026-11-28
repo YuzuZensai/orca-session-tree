@@ -35,10 +35,12 @@ Worktrees stay available. Use them where you want them, skip them where you don'
 
 | Setting (Settings → Plugins → Session Tree) | New worktrees | **Ban or allow new worktrees in this project** |
 | --- | --- | --- |
-| **Off** (default) | allowed | bans them in the open project |
-| **On** | refused in every project | allows them in the open project |
+| **On** (default) | refused in every project | allows them in the open project |
+| **Off** | allowed | bans them in the open project |
 
-The block covers every way Orca makes a worktree: the sidebar, the new-workspace composer, the CLI and automations. Orca refuses the request and shows why; nothing is created on disk. Folder workspaces always pass. Where worktrees are blocked, `+` offers only the chat in the main checkout.
+For a chat in your existing checkout, use Session Tree’s `+` beside the project or press `Mod+Alt+N`. Both launch the agent directly in that checkout. Where worktrees are blocked, the panel hides the new-worktree option and the worker refuses a pending request even if the menu was opened when worktrees were allowed. Folder workspaces always pass.
+
+**Why Git may show `.orca-preparing`.** Orca 1.4.279 can prepare a linked checkout when you open its native New Workspace composer, before you submit a workspace request. Orca calls the plugin’s `workspace.create.before` hook on the submitted request. Its background preparation has no plugin hook. Use the Session Tree entry points above to avoid triggering this preparation when starting a chat. Existing linked checkouts stay under Orca’s management.
 
 ## Right-click
 

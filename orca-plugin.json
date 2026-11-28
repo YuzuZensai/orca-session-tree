@@ -61,9 +61,9 @@
       {
         "key": "worktrees",
         "title": "No Worktree Mode",
-        "description": "On: Orca creates no new worktrees anywhere (sidebar, composer, CLI, automations) and chats start in each project's main checkout. In either mode, \"Ban or allow new worktrees in this project\" makes an exception for the open project.",
+        "description": "Block new worktree requests by default. Use Session Tree’s + or New chat here, no worktree to start in the main checkout. Orca’s native New Workspace composer can prepare a linked checkout before plugins are consulted. Use \"Ban or allow new worktrees in this project\" for project exceptions.",
         "type": "string",
-        "default": "allow",
+        "default": "block",
         "enum": ["allow", "block"],
         "enumLabels": ["Off: worktrees allowed, ban single projects", "On: worktrees blocked, allow single projects"]
       }

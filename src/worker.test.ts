@@ -134,7 +134,7 @@ test('+ asks Orca to launch the agent in the existing workspace; anything odd is
 test('a new worktree: only in a Git project, with a sane name and an installed agent', async () => {
   const log: string[][] = []
   main.setOrcaRunner(fakeOrca(log))
-  const worker = await mountWorker(main, { host: mockHost({ results: hostResults() }) })
+  const worker = await mountWorker(main, { host: mockHost({ results: hostResults(), settings: { worktrees: 'allow' } }) })
   const ok = await worker.request('worktree.start', { repo: 'p-shop', name: ' login fix ', agent: 'codex', surface: 'terminal' })
   assert.equal(ok.ok, true)
   assert.deepEqual(log.at(-1), [
@@ -158,7 +158,7 @@ test('a new worktree: only in a Git project, with a sane name and an installed a
 test('commands: a chat where you are; the worktree ban flips for the open project', async () => {
   const log: string[][] = []
   main.setOrcaRunner(fakeOrca(log))
-  const host = mockHost({ results: hostResults(), storage: { 'st.newAgent': 'codex', 'st.surface': 'terminal' } })
+  const host = mockHost({ results: hostResults(), settings: { worktrees: 'allow' }, storage: { 'st.newAgent': 'codex', 'st.surface': 'terminal' } })
   const worker = await mountWorker(main, { host })
   assert.equal(await worker.command('chat.new'), undefined)
   assert.deepEqual(log.at(-1), ['agent', 'launch', '--agent', 'codex', '--worktree', 'identity:shop-main', '--surface', 'terminal', '--focus'])
@@ -176,9 +176,10 @@ test('commands: a chat where you are; the worktree ban flips for the open projec
   await worker.deactivate()
 })
 
-test('No Worktree Mode: new worktrees refused everywhere but the projects you allow; + stops offering them', async () => {
-  main.setOrcaRunner(fakeOrca())
-  const host = mockHost({ results: hostResults(), settings: { worktrees: 'block' }, storage: { 'st.noWorktrees': ['p-other'] } })
+test('No Worktree Mode defaults on and the worker checks project exceptions even for a stale menu', async () => {
+  const log: string[][] = []
+  main.setOrcaRunner(fakeOrca(log))
+  const host = mockHost({ results: hostResults(), storage: { 'st.noWorktrees': ['p-other'] } })
   const worker = await mountWorker(main, { host })
   const fire = (kind: 'worktree' | 'folder', projectId: string) =>
     worker.hooks.fire('workspace.create.before', { kind, projectId, name: 'x' })
@@ -187,14 +188,23 @@ test('No Worktree Mode: new worktrees refused everywhere but the projects you al
   assert.equal((await fire('folder', 'p-shop')).kind, 'continue')
   const shop = async () => ((await worker.request('live.load')) as Snapshot).targets.find((t) => t.key === 'p-shop')
   assert.equal((await shop())?.worktreesBlocked, true)
+  const start = () => worker.request('worktree.start', { repo: 'p-shop', name: 'task', agent: 'codex', surface: 'chat' })
+  const creates = () => log.filter(([command, action]) => command === 'worktree' && action === 'create').length
+  assert.equal((await start()).code, 'worktrees_blocked')
+  assert.equal(creates(), 0)
+  assert.equal(await worker.command('chat.new'), undefined)
+  assert.deepEqual(log.at(-1), ['agent', 'launch', '--agent', 'claude', '--worktree', 'identity:shop-main', '--surface', 'chat', '--focus'])
 
   // The command now makes an exception for the open project, and flips it back.
   assert.match(String(await worker.command('worktrees.toggle')), /webshop: new worktrees allowed/)
   assert.deepEqual(host.data().storage['st.worktreesAllowed'], ['p-shop'])
   assert.equal((await fire('worktree', 'p-shop')).kind, 'continue')
   assert.equal((await shop())?.worktreesBlocked, false)
+  assert.equal((await start()).ok, true)
   assert.match(String(await worker.command('worktrees.toggle')), /webshop: new worktrees blocked/)
   assert.equal((await fire('worktree', 'p-shop')).kind, 'deny')
+  assert.equal((await start()).code, 'worktrees_blocked')
+  assert.equal(creates(), 1)
   // Bans made with the mode off stay stored and apply again when it is off.
   assert.deepEqual(host.data().storage['st.noWorktrees'], ['p-other'])
   assert.deepEqual(worker.refusals, [])

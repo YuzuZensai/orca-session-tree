@@ -96,18 +96,18 @@ export async function loadLive(orca: OrcaWorkerApi): Promise<Snapshot> {
 
 const ids = (value: unknown): string[] => (Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [])
 
+async function noWorktreeMode(orca: OrcaWorkerApi): Promise<boolean> {
+  return (await orca.settings.get('worktrees')) !== 'allow'
+}
+
 /**
  * Which projects refuse new worktrees. No Worktree Mode off: only those banned with the command;
  * on: all but those allowed with it.
  */
 async function worktreePolicy(orca: OrcaWorkerApi): Promise<(projectId: string) => boolean> {
-  const [mode, banned, allowed] = await Promise.all([
-    orca.settings.get('worktrees'),
-    orca.storage.get(NO_WORKTREES_KEY),
-    orca.storage.get(WORKTREES_ALLOWED_KEY)
-  ])
-  if (mode === 'block') return (id) => !ids(allowed).includes(id)
-  return (id) => ids(banned).includes(id)
+  const blockedByDefault = await noWorktreeMode(orca)
+  const exceptions = ids(await orca.storage.get(blockedByDefault ? WORKTREES_ALLOWED_KEY : NO_WORKTREES_KEY))
+  return (id) => blockedByDefault !== exceptions.includes(id)
 }
 
 /** A terminal agent's tab when Orca has one, else its workspace (a native chat has no tab id). */
@@ -210,6 +210,7 @@ export async function startWorktree(
     if (!(await installedAgents()).some((a) => a.id === input.agent)) refuse(`agent not installed: ${input.agent}`)
     const { targets } = await readTargets(orca)
     if (!targets.some((t) => t.key === input.repo && t.kind === 'git')) refuse(`not a Git project: ${input.repo}`)
+    if ((await worktreePolicy(orca))(input.repo)) return { ok: false, code: 'worktrees_blocked', message: WORKTREES_BLOCKED }
     await runOrca([
       'worktree', 'create', '--repo', `id:${input.repo}`, '--name', name,
       '--agent', input.agent, '--surface', input.surface, '--no-parent', '--activate'
@@ -243,7 +244,7 @@ export async function toggleWorktrees(orca: OrcaWorkerApi): Promise<string> {
   const { worktrees, targets } = await readTargets(orca)
   const target = targets.find((t) => t.key === currentTarget(worktrees) && t.kind === 'git')
   if (!target) return NO_PROJECT
-  const modeOn = (await orca.settings.get('worktrees')) === 'block'
+  const modeOn = await noWorktreeMode(orca)
   const key = modeOn ? WORKTREES_ALLOWED_KEY : NO_WORKTREES_KEY
   const list = ids(await orca.storage.get(key))
   const listed = list.includes(target.key)
