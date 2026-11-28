@@ -7,4 +7,4 @@ declare module 'node:child_process' {
     callback: (error: Error | null, stdout: string) => void
   ): unknown
 }
-declare const process: { execPath: string; platform: string }
+declare const process: { execPath: string; platform: string; argv: string[] }

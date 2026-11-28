@@ -108,7 +108,7 @@ The plugin stores only its own settings:
 - No Worktree Mode, and the projects you banned or allowed with the command.
 
 **Platforms.** Tested on macOS.
-The CLI paths for Linux (`resources/bin/orca-ide`) and Windows (`resources\bin\orca.exe`) are set but not yet tested.
+On Linux the worker resolves `bin/orca-ide` from the packaged Orca resources, including installations that use system Electron. Windows uses `resources\bin\orca.exe`.
 Reports are welcome.
 
 ## Development

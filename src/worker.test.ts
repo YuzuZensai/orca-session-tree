@@ -73,6 +73,8 @@ test('Orca’s CLI is the one beside the running app, never a bare name on PATH'
     '/Applications/Orca.app/Contents/Resources/bin/orca'
   )
   assert.equal(main.orcaCli('/opt/Orca/orca-ide', 'linux'), '/opt/Orca/resources/bin/orca-ide')
+  assert.equal(main.orcaCli('/usr/lib/electron43/electron', 'linux',
+    '/usr/lib/orca-ide/app.asar.unpacked/out/main/plugin-host-entry.js'), '/usr/lib/orca-ide/bin/orca-ide')
   assert.equal(main.orcaCli('C:\\Program Files\\Orca\\Orca.exe', 'win32'), 'C:\\Program Files\\Orca\\resources\\bin\\orca.exe')
 })
 

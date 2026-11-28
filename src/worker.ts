@@ -31,7 +31,12 @@ function failed(error: unknown): ActionResult {
  * Orca's CLI from the install that runs this worker, never one found on PATH: on Linux a bare
  * `orca` is GNOME's screen reader. The places are Orca's packaging (`resources/bin`).
  */
-export function orcaCli(execPath: string, platform: string): string {
+export function orcaCli(execPath: string, platform: string, workerEntry?: string): string {
+  // System Electron packages can install Orca's resources separately from the executable.
+  if (platform === 'linux') {
+    const resources = workerEntry?.match(/^(\/.*)\/app\.asar(?:\.unpacked)?\/out\/main\/plugin-host-entry\.js$/)
+    if (resources) return `${resources[1]}/bin/orca-ide`
+  }
   if (platform === 'darwin') {
     const app = execPath.split('.app/Contents/')[0]
     return `${app}.app/Contents/Resources/bin/orca`
@@ -45,7 +50,7 @@ export type OrcaRunner = (args: string[]) => Promise<unknown>
 
 let runOrca: OrcaRunner = (args) =>
   new Promise((resolve, reject) => {
-    execFile(orcaCli(process.execPath, process.platform), [...args, '--json'], { timeout: CLI_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 }, (error, stdout) => {
+    execFile(orcaCli(process.execPath, process.platform, process.argv[1]), [...args, '--json'], { timeout: CLI_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 }, (error, stdout) => {
       let reply: { ok?: boolean; result?: unknown; error?: { message?: string } } | null = null
       try {
         reply = JSON.parse(stdout)
